@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GoldSrc Viewer
+Comment=Просмотр ресурсов GoldSrc
+Exec=goldsrc-viewer
+Icon=goldsrc-viewer
+Terminal=false
+Categories=Graphics;Viewer;

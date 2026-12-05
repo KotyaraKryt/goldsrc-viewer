@@ -1,0 +1,86 @@
+name: Сборка goldsrc-viewer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux x86-64 · AppImage
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Установить стабильный Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Загрузить зависимости
+        run: cargo +stable fetch --locked --target x86_64-unknown-linux-gnu
+      - name: Собрать и протестировать
+        run: |
+          cargo +stable build --release --offline --locked --target x86_64-unknown-linux-gnu
+          cargo +stable test --release --offline --locked --target x86_64-unknown-linux-gnu
+      - name: Собрать и проверить AppImage
+        run: bash packaging/linux/build-appimage.sh target/x86_64-unknown-linux-gnu/release/goldsrc-viewer dist/goldsrc-viewer-linux-x86_64.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goldsrc-viewer-linux-x86_64
+          path: dist/goldsrc-viewer-linux-x86_64.AppImage
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86-64 · EXE
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Установить стабильный Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Загрузить зависимости
+        run: cargo +stable fetch --locked --target x86_64-pc-windows-msvc
+      - name: Собрать и протестировать
+        env:
+          RUSTFLAGS: '-C target-feature=+crt-static'
+        run: |
+          cargo +stable build --release --offline --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable test --release --offline --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./target/x86_64-pc-windows-msvc/release/goldsrc-viewer.exe --help
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Path dist -Force
+          Copy-Item ./target/x86_64-pc-windows-msvc/release/goldsrc-viewer.exe ./dist/goldsrc-viewer-windows-x86_64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: goldsrc-viewer-windows-x86_64
+          path: dist/goldsrc-viewer-windows-x86_64.exe
+          if-no-files-found: error
+
+  release:
+    name: Прикрепить сборки к релизу
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: goldsrc-viewer-*
+          path: dist
+          merge-multiple: true
+      - name: Опубликовать файлы
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          assets=(dist/goldsrc-viewer-linux-x86_64.AppImage dist/goldsrc-viewer-windows-x86_64.exe)
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}"
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --generate-notes "${assets[@]}"
+          fi
