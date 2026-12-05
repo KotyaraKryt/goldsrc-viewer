@@ -87,3 +87,7 @@ cargo test --release --offline --locked
 ```
 
 Исполняемый файл появится в `target/release/`. Workflow [«Сборка goldsrc-viewer»](.github/workflows/build.yml) сохраняет AppImage и EXE как артефакты. При отправке тега `v*` обе сборки прикрепляются к релизу.
+
+## Лицензия
+
+Код GoldSrc Viewer распространяется по лицензии [MIT](LICENSE). Скриншоты содержат игровые материалы, права на которые принадлежат их правообладателям.

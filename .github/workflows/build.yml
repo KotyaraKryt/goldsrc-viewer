@@ -72,15 +72,17 @@ jobs:
           pattern: goldsrc-viewer-*
           path: dist
           merge-multiple: true
+      - name: Создать контрольные суммы
+        run: sha256sum dist/goldsrc-viewer-linux-x86_64.AppImage dist/goldsrc-viewer-windows-x86_64.exe > dist/SHA256SUMS
       - name: Опубликовать файлы
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          assets=(dist/goldsrc-viewer-linux-x86_64.AppImage dist/goldsrc-viewer-windows-x86_64.exe)
+          assets=(dist/goldsrc-viewer-linux-x86_64.AppImage dist/goldsrc-viewer-windows-x86_64.exe dist/SHA256SUMS)
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${assets[@]}"
           else
-            gh release create "$RELEASE_TAG" --verify-tag --generate-notes "${assets[@]}"
+            gh release create "$RELEASE_TAG" --verify-tag --title "GoldSrc Viewer $RELEASE_TAG" --notes-file .github/release-notes/v0.1.0.md "${assets[@]}"
           fi
